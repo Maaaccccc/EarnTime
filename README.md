@@ -4,7 +4,7 @@ Self-hosted screen time for Android where **learning earns phone time**.
 
 - A daily allowance of phone time (e.g. 5 hours)
 - Each finished educational game adds more (e.g. +30 minutes)
-- When time runs out, apps are paused until she plays a game or you give more time
+- When time runs out, apps are paused until they plays a game or you give more time
 - A control panel on **your** phone: see time left, add or remove time, lock/unlock, change the rules
 
 Built for families who want something simpler and more encouraging than "the phone just stops". Games are large, calm and read aloud, with no timers and gentle "try again" feedback.
