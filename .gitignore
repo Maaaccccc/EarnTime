@@ -1,0 +1,8 @@
+.env
+data/
+server/data/
+node_modules/
+dist/
+
+# phone app updates: keep the folder, not the APKs
+APKUpdate/*.apk

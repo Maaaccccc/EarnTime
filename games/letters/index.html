@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Letters and Numbers</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #bfe0b0; }
+    .trace { flex: 1 1 0; min-height: 0; width: 100%; touch-action: none; }
+    .trace path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .lane { stroke: #fff; stroke-width: 21; }
+    .dots { stroke: #8d95a5; stroke-width: 1.8; stroke-dasharray: .1 5; }
+    .ink { stroke-width: 12; visibility: hidden; }
+    .here { fill: #f7c325; animation: beat 1.2s ease-in-out infinite; }
+    .spot { fill: #1f2430; }
+    @keyframes beat { 50% { r: 12px; } }
+    .foot { flex: none; height: 104px; background: #fff; border-radius: 26px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px; font-size: 30px; }
+    .foot svg { height: 78px; width: 78px; min-width: 0; }
+    .foot.many { gap: 4px; }
+    .foot.many svg { flex: 0 1 60px; }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  // Strokes of each letter and number, in writing order, inside a 100 x 120 box
+  const STROKES = {
+    A: ['M48 12 L16 108', 'M52 12 L84 108', 'M29 74 H71'],
+    B: ['M24 12 V108', 'M24 12 H48 C80 12 80 58 48 58 H24', 'M24 58 H50 C88 58 88 108 50 108 H24'],
+    C: ['M82 30 C66 4 16 4 16 60 C16 116 66 116 82 90'],
+    D: ['M24 12 V108', 'M24 12 H42 C96 12 96 108 42 108 H24'],
+    E: ['M26 12 V108', 'M26 12 H78', 'M26 60 H70', 'M26 108 H78'],
+    F: ['M26 12 V108', 'M26 12 H78', 'M26 60 H70'],
+    G: ['M82 30 C66 4 16 4 16 60 C16 116 84 118 84 66', 'M54 66 H84'],
+    H: ['M22 12 V108', 'M78 12 V108', 'M22 60 H78'],
+    I: ['M50 12 V108', 'M28 12 H72', 'M28 108 H72'],
+    J: ['M66 12 V82 C66 116 22 116 22 84'],
+    K: ['M24 12 V108', 'M78 12 L26 64', 'M42 50 L80 108'],
+    L: ['M26 12 V108', 'M26 108 H78'],
+    M: ['M14 12 V108', 'M14 12 L50 76', 'M50 76 L86 12', 'M86 12 V108'],
+    N: ['M22 12 V108', 'M22 12 L78 108', 'M78 108 V12'],
+    O: ['M50 12 C4 12 4 108 50 108 C96 108 96 12 50 12'],
+    P: ['M24 12 V108', 'M24 12 H48 C84 12 84 64 48 64 H24'],
+    Q: ['M50 12 C4 12 4 108 50 108 C96 108 96 12 50 12', 'M58 80 L86 112'],
+    R: ['M24 12 V108', 'M24 12 H48 C84 12 84 62 48 62 H24', 'M48 62 L80 108'],
+    S: ['M78 28 C64 4 22 8 24 36 C26 64 78 54 78 84 C78 114 32 114 20 92'],
+    T: ['M50 12 V108', 'M18 12 H82'],
+    U: ['M20 12 V70 C20 120 80 120 80 70 V12'],
+    V: ['M16 12 L50 108', 'M50 108 L84 12'],
+    W: ['M8 12 L29 108', 'M29 108 L50 36', 'M50 36 L71 108', 'M71 108 L92 12'],
+    X: ['M20 12 L80 108', 'M80 12 L20 108'],
+    Y: ['M18 12 L50 60', 'M82 12 L50 60', 'M50 60 V108'],
+    Z: ['M20 12 H80', 'M80 12 L20 108', 'M20 108 H80'],
+    0: ['M50 12 C10 12 10 108 50 108 C90 108 90 12 50 12'],
+    1: ['M30 32 L52 12', 'M52 12 V108'],
+    2: ['M22 36 C22 4 78 4 78 38 C78 62 40 82 20 108', 'M20 108 H80'],
+    3: ['M22 28 C34 4 78 6 76 34 C74 56 52 58 46 58', 'M46 58 C84 58 88 108 48 108 C32 108 22 100 18 90'],
+    4: ['M60 12 L16 78', 'M16 78 H86', 'M64 44 V110'],
+    5: ['M30 12 L26 54', 'M26 54 C44 40 82 46 80 78 C78 112 34 116 20 94', 'M30 12 H76'],
+    6: ['M70 14 C40 22 20 54 20 78 C20 118 80 118 80 78 C80 44 34 44 21 74'],
+    7: ['M20 12 H80', 'M80 12 L42 108'],
+    8: ['M72 30 C66 4 26 8 28 34 C30 60 78 56 78 84 C78 116 22 116 22 84 C22 58 68 58 72 30'],
+    9: ['M76 36 C76 4 22 4 22 36 C22 70 74 68 77 38', 'M77 38 C80 62 74 92 56 108'],
+  };
+  const WORDS = { A: 'apple', B: 'banana', C: 'cup', D: 'door', E: 'eggs', F: 'fish', G: 'guitar', H: 'heart', I: 'icecream', J: 'juice', K: 'key', L: 'lock', M: 'mango',
+    N: 'nest', O: 'orange', P: 'pencil', Q: 'queen', R: 'rainbow', S: 'sock', T: 'tbrush', U: 'umbrella', V: 'van', W: 'melon', X: 'box', Y: 'yoyo', Z: 'zigzag' };
+  const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const NEAR = 17;  // how close her finger must be to the path (the box is 100 wide)
+  const { shuffle, pick, el, art, shape, COLORS } = EarnTime;
+
+  // Go through all 36 before repeating any, also across days
+  function nextSign() {
+    let queue = [];
+    try { queue = JSON.parse(localStorage.getItem('earntime.letters')) || []; } catch {}
+    if (!queue.length) queue = shuffle(Object.keys(STROKES));
+    const sign = queue.pop();
+    localStorage.setItem('earntime.letters', JSON.stringify(queue));
+    return sign;
+  }
+
+  function footer(sign) {
+    if (/\d/.test(sign)) return +sign ? Array.from({ length: +sign }, () => art('mango')).join('') : '<b>zero</b>';
+    const word = WORDS[sign], label = ART[word]?.label || word;
+    return `${ART[word] ? art(word) : shape('heart', 'red')}<b>${label}</b>`;
+  }
+
+  EarnTime.play({
+    round({ stage, ask }) {
+      const sign = nextSign(), strokes = STROKES[sign], isNumber = /\d/.test(sign);
+      ask(isNumber ? `Trace the number ${sign}` : `Trace the letter ${sign}`);
+      const board = el(`<svg class="trace" viewBox="-8 -8 116 136" role="img" aria-label="${sign}">
+        ${strokes.map((d) => `<path d="${d}" class="lane"/>`).join('')}
+        ${strokes.map((d) => `<path d="${d}" class="dots"/>`).join('')}
+        ${strokes.map((d) => `<path d="${d}" class="ink"/>`).join('')}
+        <circle class="here" r="9"/><circle class="spot" r="5"/></svg>`);
+      stage.append(board, el(`<div class="foot ${isNumber ? 'many' : ''}">${footer(sign)}</div>`));
+      const inks = [...board.querySelectorAll('.ink')], here = board.querySelectorAll('circle');
+
+      return new Promise((resolve) => {
+        let s = 0, k = 0, pts = [], length = 0, down = false;
+        const color = () => [COLORS.blue, COLORS.purple, '#c2571a', COLORS.green][s % 4];
+        function show() {
+          inks[s].style.strokeDasharray = `${(k / (pts.length - 1)) * length} 999`;
+          for (const c of here) { c.setAttribute('cx', pts[k].x); c.setAttribute('cy', pts[k].y); }
+        }
+        function startStroke() {
+          const path = inks[s];
+          length = path.getTotalLength();
+          const n = Math.max(8, Math.round(length / 3));
+          pts = Array.from({ length: n + 1 }, (_, j) => path.getPointAtLength((length * j) / n));
+          k = 0;
+          path.style.stroke = color();
+          path.style.visibility = 'visible';
+          show();
+        }
+        function follow(e) {
+          const m = board.getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
+          // Look only a little ahead, so she follows the path instead of jumping over it
+          let best = k;
+          for (let j = k; j <= Math.min(k + 7, pts.length - 1); j++) if (Math.hypot(pts[j].x - p.x, pts[j].y - p.y) < NEAR) best = j;
+          if (best === k) return;
+          k = best;
+          if (k < pts.length - 2) return show();
+          k = pts.length - 1;
+          show();
+          down = false; // lift and start the next line
+          EarnTime.sounds.right();
+          if (++s < strokes.length) return startStroke();
+          here.forEach((c) => c.remove());
+          board.onpointerdown = board.onpointermove = null;
+          EarnTime.say(isNumber ? NUMBERS[sign] : `${sign}. ${ART[WORDS[sign]]?.label || WORDS[sign]}`);
+          setTimeout(resolve, 1300);
+        }
+        board.onpointerdown = (e) => { down = true; board.setPointerCapture(e.pointerId); follow(e); };
+        board.onpointermove = (e) => { if (down) for (const p of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { if (down) follow(p); } };
+        board.onpointerup = board.onpointercancel = () => { down = false; };
+        startStroke();
+      });
+    },
+  });
+</script>
+</body>
+</html>

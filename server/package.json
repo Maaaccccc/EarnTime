@@ -1,0 +1,19 @@
+{
+  "name": "earntime-server",
+  "version": "0.1.0",
+  "description": "EarnTime backend: screen-time balance, control panel API and educational games",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/index.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.3.0",
+    "ws": "^8.23.4"
+  }
+}

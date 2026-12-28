@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Color the Picture</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #f7d3dc; }
+    .paper { flex: 1 1 0; min-height: 0; background: #fff; border-radius: 28px; padding: 10px; }
+    .paper svg { width: 100%; height: 100%; }
+    .part { fill: #fff; stroke: #1f2430; stroke-width: 5; stroke-linejoin: round; cursor: pointer; }
+    .over { fill: none; stroke: #1f2430; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .paints { display: flex; gap: 10px; }
+    .paints button { flex: 1 1 0; height: 66px; border: 4px solid #fff; border-radius: 20px; padding: 0; }
+    .paints .on { border: 6px solid #1f2430; }
+    .hear { display: none; }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  // Each picture: parts to color (300 x 300), then lines drawn on top
+  const PICTURES = {
+    butterfly: { parts: ['M146 146 Q68 8 24 52 Q-4 128 142 168 Z', 'M154 146 Q232 8 276 52 Q304 128 158 168 Z', 'M142 172 Q38 178 54 250 Q100 300 148 186 Z', 'M158 172 Q262 178 246 250 Q200 300 152 186 Z', 'M72 66 a18 18 0 1 0 .1 0 Z', 'M228 66 a18 18 0 1 0 .1 0 Z', 'M150 80 Q168 96 166 172 Q162 250 150 264 Q138 250 134 172 Q132 96 150 80 Z'], top: 'M144 82 Q128 42 106 38 M156 82 Q172 42 194 38' },
+    fish: { parts: ['M206 150 L286 88 V212 Z', 'M100 92 Q130 34 186 82 Z', 'M106 210 Q134 262 176 216 Z', 'M20 150 Q50 76 130 78 Q210 84 226 150 Q210 216 130 222 Q50 224 20 150 Z', 'M116 79 Q160 150 116 222 L146 221 Q190 150 146 80 Z'], top: 'M64 128 a7 7 0 1 0 .1 0 Z M34 172 Q54 188 72 176' },
+    flower: { parts: ['M142 170 H158 V292 H142 Z', 'M158 262 Q184 206 246 216 Q224 270 158 270 Z', 'M150 100 Q112 34 150 16 Q188 34 150 100 Z', 'M150 100 Q188 34 222 58 Q226 98 150 100 Z', 'M150 100 Q226 98 222 142 Q188 168 150 100 Z', 'M150 100 Q188 168 150 186 Q112 168 150 100 Z', 'M150 100 Q112 168 78 142 Q74 98 150 100 Z', 'M150 100 Q74 98 78 58 Q112 34 150 100 Z', 'M150 74 a27 27 0 1 0 .1 0 Z'], top: '' },
+    house: { parts: ['M58 28 a26 26 0 1 0 .1 0 Z', 'M206 62 H236 V122 H206 Z', 'M62 136 H238 V280 H62 Z', 'M40 142 L150 54 L260 142 Z', 'M128 200 H172 V280 H128 Z', 'M78 164 H112 V198 H78 Z', 'M188 164 H222 V198 H188 Z'], top: 'M95 164 V198 M205 164 V198 M162 242 h.1' },
+    car: { parts: ['M82 146 L112 84 H196 L232 146 Z', 'M98 142 L120 98 H150 V142 Z', 'M162 98 H190 L216 142 H162 Z', 'M22 146 H262 Q284 150 284 180 V212 H22 Z', 'M82 186 a28 28 0 1 0 .1 0 Z', 'M226 186 a28 28 0 1 0 .1 0 Z', 'M262 160 h20 v18 h-20 Z'], top: 'M156 160 H174' },
+    balloon: { parts: ['M150 16 Q48 20 52 112 Q60 170 128 212 Q96 100 150 16 Z', 'M150 16 Q252 20 248 112 Q240 170 172 212 Q204 100 150 16 Z', 'M150 16 Q96 100 128 212 H172 Q204 100 150 16 Z', 'M122 240 H178 L172 284 H128 Z'], top: 'M128 212 L126 240 M172 212 L174 240' },
+  };
+  const { shuffle, el, COLORS } = EarnTime;
+  const names = shuffle(Object.keys(PICTURES));
+
+  EarnTime.play({
+    round({ stage, i, ask }) {
+      const name = names[i % names.length], { parts, top } = PICTURES[name];
+      ask(`Color the ${name}`);
+      const paper = el(`<div class="paper"><svg viewBox="0 0 300 300" role="img" aria-label="${name}">${parts.map((d) => `<path d="${d}" class="part"/>`).join('')}<path d="${top}" class="over"/></svg></div>`);
+      const paints = el('<div class="paints"></div>'), done = el('<button type="button" class="big-btn" disabled>I\'m done</button>');
+      let color;
+      for (const c of Object.keys(COLORS)) {
+        const b = el(`<button type="button" aria-label="${c}" style="background:${COLORS[c]}"></button>`);
+        b.onclick = () => {
+          color = c;
+          paints.querySelector('.on')?.classList.remove('on');
+          b.classList.add('on');
+          EarnTime.say(c);
+        };
+        paints.append(b);
+      }
+      stage.append(paper, paints, done);
+      return new Promise((resolve) => {
+        const all = [...paper.querySelectorAll('.part')];
+        all.forEach((p) => {
+          p.onclick = () => {
+            if (!color) return EarnTime.say('Tap a color first');
+            p.style.fill = COLORS[color];
+            p.dataset.done = '1';
+            // Any color is right; she can keep changing until she taps done
+            if (all.every((x) => x.dataset.done) && done.disabled) { done.disabled = false; done.classList.add('hint'); EarnTime.sounds.right(); }
+          };
+        });
+        done.onclick = () => { done.disabled = true; resolve(); };
+      });
+    },
+  });
+</script>
+</body>
+</html>

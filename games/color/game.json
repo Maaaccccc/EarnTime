@@ -1,0 +1,8 @@
+{
+  "title": "Color the Picture",
+  "description": "Tap a color, then a part",
+  "art": "color",
+  "color": "#f7d3dc",
+  "rounds": 3,
+  "order": 11
+}

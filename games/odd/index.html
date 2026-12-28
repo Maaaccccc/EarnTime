@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Odd One Out</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #ffe3cf; }
+    .cards { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 12px; }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  const PICTURES = ['orange', 'umbrella', 'fish', 'shoe', 'banana', 'fly', 'cup', 'key', 'guitar', 'van', 'melon', 'icecream'];
+  const COUNT = [4, 4, 6]; // easy, medium, hard
+  const { shuffle, pick, el, art, shape, COLORS, SHAPES } = EarnTime;
+
+  EarnTime.play({
+    round({ stage, level, ask }) {
+      ask('Which one is different?');
+      let same, odd;
+      if (level === 0) [same, odd] = shuffle(PICTURES).map(art);
+      else {
+        // Same color with another shape, or same shape with another color
+        const [s1, s2] = shuffle(Object.keys(SHAPES)), [c1, c2] = shuffle(Object.keys(COLORS));
+        same = shape(s1, c1);
+        odd = pick([true, false]) ? shape(s2, c1) : shape(s1, c2);
+      }
+      const n = COUNT[level], at = Math.floor(Math.random() * n);
+      const cards = Array.from({ length: n }, (_, k) => el(`<button type="button" class="pic">${k === at ? odd : same}</button>`));
+      const grid = el('<div class="cards"></div>');
+      grid.append(...cards);
+      stage.append(grid);
+      return EarnTime.choose(cards, (b) => b === cards[at]);
+    },
+  });
+</script>
+</body>
+</html>

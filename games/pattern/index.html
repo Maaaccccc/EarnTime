@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finish the Pattern</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #d9e6b8; }
+    .line { display: flex; gap: 6px; background: #6f8a3a; border-radius: 24px; padding: 16px 8px; }
+    .line span { flex: 1 1 0; min-width: 0; aspect-ratio: 1; background: #fff; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+    .line svg { width: 84%; }
+    .line .next { background: none; border: 4px dashed #fff; color: #fff; font-size: 30px; font-weight: 700; }
+    .options { flex: 1; min-height: 0; display: flex; gap: 10px; }
+    .options .pic { flex: 1 1 0; }
+    .options .pic > svg { height: auto; }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  const PICTURES = ['banana', 'mango', 'apple', 'fish', 'fly', 'shoe', 'cup', 'orange2', 'sock', 'icecream'];
+  const PATTERNS = [['ABAB', 'ABAB'], ['AABAA', 'ABBAB'], ['ABCAB', 'ABCA']]; // easy, medium, hard
+  const NEXT = { ABAB: 'A', AABAA: 'B', ABBAB: 'B', ABCAB: 'C', ABCA: 'B' };
+  const { shuffle, pick, el, art } = EarnTime;
+
+  EarnTime.play({
+    async round({ stage, level, ask }) {
+      ask('What comes next?');
+      const pattern = pick(PATTERNS[level]), kinds = [...new Set(pattern + NEXT[pattern])];
+      const pics = shuffle(PICTURES).slice(0, kinds.length), pic = (k) => pics[kinds.indexOf(k)], answer = pic(NEXT[pattern]);
+      const row = el(`<div class="line">${[...pattern].map((k) => `<span>${art(pic(k))}</span>`).join('')}<span class="next">?</span></div>`);
+      const options = el('<div class="options"></div>');
+      const buttons = shuffle(pics).map((id) => el(`<button type="button" class="pic" data-id="${id}">${art(id)}${ART[id].label}</button>`));
+      options.append(...buttons);
+      stage.append(row, options);
+      await EarnTime.choose(buttons, (b) => b.dataset.id === answer);
+      row.lastElementChild.className = '';
+      row.lastElementChild.innerHTML = art(answer);
+      EarnTime.say([...pattern, NEXT[pattern]].map((k) => ART[pic(k)].label).join(', '));
+      await EarnTime.wait(2600);
+    },
+  });
+</script>
+</body>
+</html>

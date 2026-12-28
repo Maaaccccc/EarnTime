@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EarnTime Games</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+</head>
+<body>
+<main class="hub">
+  <h1>Games</h1>
+  <div id="balance"></div>
+  <div class="games" id="games"></div>
+</main>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  const fmt = (m) => { m = Math.floor(m); const h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
+
+  (async () => {
+    const balance = document.querySelector('#balance');
+    if (EarnTime.hasToken()) {
+      try {
+        const s = await EarnTime.api('/api/device/state');
+        balance.className = 'balance';
+        balance.innerHTML = `Phone time left today<br><b>${fmt(s.remainingMinutes)}</b><br>Each game = +${s.minutesPerGame} min`;
+      } catch { /* offline: just show games */ }
+    } else {
+      balance.className = 'notice';
+      balance.textContent = 'Practice mode: open Games from the EarnTime app to earn time.';
+    }
+
+    const games = await EarnTime.api('/api/games');
+    document.querySelector('#games').replaceChildren(...games.map((g) => EarnTime.el(`
+      <a class="game-card ${g.playsLeft === 0 ? 'used' : ''}" href="${g.url}" style="background:${g.color || '#fff'}">
+        <span class="icon">${ART[g.art] ? EarnTime.svg(ART[g.art].svg) : g.icon}</span>
+        <span class="title"></span>
+        <span class="desc"></span>
+      </a>`)));
+    document.querySelectorAll('.game-card').forEach((card, i) => {
+      card.querySelector('.title').textContent = games[i].title;
+      card.querySelector('.desc').textContent = games[i].playsLeft === 0 ? '✓ Done today' : games[i].description;
+    });
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Big and Small</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #e4dcf6; }
+    .stage { justify-content: space-evenly; }
+    .shelf, .tray { display: flex; align-items: flex-end; justify-content: space-between; }
+    .shelf { background: #fff; border-radius: 28px 28px 10px 10px; border-bottom: 14px solid #8a5a2f; padding: 28px 8px 6px; }
+    .slot { border: 0; background: none; padding: 0; border-radius: 20px; min-height: 64px; display: flex; align-items: flex-end; }
+    .slot svg { width: 100%; filter: brightness(0) opacity(.2); }
+    .slot.full svg { filter: none; }
+    .tray { align-items: center; background: #f4effd; border-radius: 28px; padding: 14px 8px; }
+    .tray .plain { padding: 0; }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  const PICTURES = ['melon', 'orange', 'apple', 'cup', 'fish', 'mango', 'lock', 'shirt', 'fly', 'van'];
+  const SIZES = [[0.42, 0.7, 1], [0.42, 0.7, 1], [0.38, 0.58, 0.78, 1]]; // easy, medium, hard
+  const { shuffle, el, art } = EarnTime;
+  const pictures = shuffle(PICTURES);
+
+  EarnTime.play({
+    round({ stage, level, i, ask }) {
+      ask('Small, bigger, biggest');
+      const id = pictures[i % pictures.length], sizes = SIZES[level], sum = sizes.reduce((a, b) => a + b);
+      const width = (n) => `width:${(sizes[n] / sum) * 94}%`;
+      const game = EarnTime.mover({
+        total: sizes.length,
+        fits: (item, slot) => item.dataset.n === slot.dataset.n,
+        place(item, slot) {
+          slot.full = true;
+          slot.classList.add('full');
+          item.style.visibility = 'hidden';
+          EarnTime.say(+slot.dataset.n === 0 ? 'small' : +slot.dataset.n === sizes.length - 1 ? 'biggest' : 'bigger');
+        },
+      });
+      const shelf = el('<div class="shelf"></div>'), tray = el('<div class="tray"></div>');
+      sizes.forEach((_, n) => {
+        const slot = el(`<button type="button" class="slot" data-n="${n}" aria-label="Place ${n + 1}" style="${width(n)}">${art(id)}</button>`);
+        shelf.append(slot);
+        game.target(slot);
+      });
+      let order;
+      do { order = shuffle(sizes.map((_, n) => n)); } while (order.every((n, k) => n === k));
+      for (const n of order) {
+        const item = el(`<button type="button" class="plain" data-n="${n}" style="${width(n)}">${art(id)}</button>`);
+        tray.append(item);
+        game.item(item);
+      }
+      stage.append(shelf, tray);
+      return game.done;
+    },
+  });
+</script>
+</body>
+</html>

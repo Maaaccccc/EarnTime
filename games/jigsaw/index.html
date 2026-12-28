@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jigsaw</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #fbe7b2; }
+    .frame { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
+    .board { position: relative; width: min(92vw, 50vh); width: min(100cqw, 100cqh); aspect-ratio: 1; background: #fffaf0; border: 8px solid #fff; border-radius: 16px; }
+    .board > svg { width: 100%; height: 100%; }
+    .spot { position: absolute; border: 0; background: none; padding: 0; border-radius: 10px; }
+    .fixed { position: absolute; pointer-events: none; }
+    .tray { flex: 0 0 30%; min-height: 0; display: flex; justify-content: center; align-items: center; gap: 4px; }
+    .piece { flex: 0 1 50%; height: 100%; padding: 0; }
+    .piece svg { width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  const SIZES = [[2, 2], [2, 3], [3, 3]]; // columns x rows: easy, medium, hard
+  const { shuffle, el } = EarnTime;
+
+  const at = (name, x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${ART[name].svg}</g>`;
+  Object.assign(SCENES, { // 300 x 300 pictures
+    garden: `<rect width="300" height="300" fill="#a9dcf5"/><circle cx="52" cy="50" r="28" fill="#ffd23f"/><path d="M0 170 Q80 140 160 168 T300 160 V300 H0 Z" fill="#6fbf62"/><path d="M0 236 Q120 208 300 240 V300 H0 Z" fill="#4da052"/>${at('rainbow', 120, 26, 1.35)}${at('fly', 26, 104, 0.85)}${at('mango', 190, 176, 0.8)}${at('apple', 40, 212, 0.62)}${at('nest', 112, 188, 0.68)}`,
+    sea: `<rect width="300" height="300" fill="#3b9bd6"/><path d="M0 0 H300 V70 Q225 92 150 70 T0 70 Z" fill="#8fd3f4"/><path d="M0 256 Q90 232 180 254 T300 246 V300 H0 Z" fill="#f3d38c"/><path d="M40 268 Q22 210 44 172 M58 268 Q74 226 56 190" stroke="#2e8b57" stroke-width="12" stroke-linecap="round" fill="none"/>${at('fish', 26, 70, 0.95)}${at('fish', 164, 118, 1.05)}${at('fish', 86, 190, 0.55)}<g fill="#d7f0fb"><circle cx="152" cy="106" r="9"/><circle cx="166" cy="84" r="6"/><circle cx="270" cy="96" r="8"/></g>`,
+    table: `<rect width="300" height="300" fill="#ffe1b8"/><rect x="28" y="24" width="96" height="96" rx="8" fill="#fff"/><rect x="36" y="32" width="80" height="80" fill="#8fd0f2"/><circle cx="92" cy="56" r="13" fill="#ffd23f"/><path d="M0 206 H300 V300 H0 Z" fill="#b9763f"/><path d="M0 206 H300 V220 H0 Z" fill="#8a5a2f"/>${at('juice', 168, 74, 1.1)}${at('melon2', 14, 134, 1.02)}${at('orange', 126, 146, 0.72)}${at('banana', 196, 186, 0.8)}${at('cup', 108, 216, 0.62)}`,
+  });
+
+  // Outline of one piece. Each side is flat (0), sticks out (1) or goes in (-1).
+  function outline(x, y, w, h, [top, right, bottom, left]) {
+    const m = Math.min(w, h), r = m * 0.13, half = m * 0.1;
+    const arc = (s, px, py) => `A${r} ${r} 0 1 ${s > 0 ? 1 : 0} ${px} ${py}`;
+    const cx = x + w / 2, cy = y + h / 2;
+    return `M${x} ${y}${top ? `L${cx - half} ${y}${arc(top, cx + half, y)}` : ''}L${x + w} ${y}`
+      + `${right ? `L${x + w} ${cy - half}${arc(right, x + w, cy + half)}` : ''}L${x + w} ${y + h}`
+      + `${bottom ? `L${cx + half} ${y + h}${arc(bottom, cx - half, y + h)}` : ''}L${x} ${y + h}`
+      + `${left ? `L${x} ${cy + half}${arc(left, x, cy - half)}` : ''}Z`;
+  }
+
+  const scenes = shuffle(Object.keys(SCENES));
+  EarnTime.play({
+    round({ stage, level, i, ask }) {
+      ask('Build the picture');
+      const scene = SCENES[scenes[i % scenes.length]], [cols, rows] = SIZES[level], w = 300 / cols, h = 300 / rows;
+      const pad = Math.min(w, h) * 0.22, rnd = () => (Math.random() < 0.5 ? 1 : -1);
+      const across = Array.from({ length: rows * cols }, rnd), down = Array.from({ length: rows * cols }, rnd);
+      const board = el(`<div class="frame"><div class="board"><svg viewBox="0 0 300 300" aria-hidden="true"><g opacity=".22">${scene}</g></svg></div></div>`), tray = el('<div class="tray"></div>');
+      const inner = board.firstElementChild, guide = inner.firstElementChild;
+      const pieces = [];
+      const game = EarnTime.mover({
+        total: rows * cols,
+        fits: (piece, spot) => piece.dataset.n === spot.dataset.n,
+        place(piece, spot) {
+          spot.full = true;
+          const c = spot.dataset.n % cols, r = Math.floor(spot.dataset.n / cols);
+          const fixed = el(`<div class="fixed" style="left:${((c * w - pad) / 3)}%;top:${((r * h - pad) / 3)}%;width:${(w + 2 * pad) / 3}%">${piece.innerHTML}</div>`);
+          inner.insertBefore(fixed, inner.querySelector('.spot'));
+          piece.remove();
+          next();
+        },
+      });
+      for (let n = 0; n < rows * cols; n++) {
+        const c = n % cols, r = Math.floor(n / cols);
+        const d = outline(c * w, r * h, w, h, [r ? -down[n - cols] : 0, c < cols - 1 ? across[n] : 0, r < rows - 1 ? down[n] : 0, c ? -across[n - 1] : 0]);
+        guide.insertAdjacentHTML('beforeend', `<path d="${d}" fill="none" stroke="#857c6c" stroke-width="1.5"/>`);
+        const spot = el(`<button type="button" class="spot" data-n="${n}" aria-label="Spot ${n + 1}" style="left:${c * w / 3}%;top:${r * h / 3}%;width:${w / 3}%;height:${h / 3}%"></button>`);
+        inner.append(spot);
+        game.target(spot);
+        // The clip name is unique per round and piece
+        pieces.push(el(`<button type="button" class="plain piece" data-n="${n}" aria-label="Piece ${n + 1}"><svg viewBox="${c * w - pad} ${r * h - pad} ${w + 2 * pad} ${h + 2 * pad}" aria-hidden="true"><defs><clipPath id="p${i}-${n}"><path d="${d}"/></clipPath></defs><g clip-path="url(#p${i}-${n})">${scene}</g><path d="${d}" fill="none" stroke="#fff" stroke-width="3"/></svg></button>`));
+      }
+      // Show only 2 or 3 pieces at a time, so it never looks like too much
+      const waiting = shuffle(pieces);
+      function next() {
+        while (tray.children.length < (level ? 3 : 2) && waiting.length) { const p = waiting.pop(); tray.append(p); game.item(p); }
+      }
+      next();
+      stage.append(board, tray);
+      return game.done;
+    },
+  });
+</script>
+</body>
+</html>

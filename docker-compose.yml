@@ -1,0 +1,32 @@
+services:
+  earntime:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: earntime
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      TZ: ${TZ:-UTC}
+    ports:
+      # Set BIND=127.0.0.1 to hide it from your LAN when using the tunnel or a local reverse proxy
+      - "${BIND:-0.0.0.0}:${PORT:-8787}:8080"
+    volumes:
+      - ./data:/data
+      # Edit or add games without rebuilding the image
+      - ./games:/app/games:ro
+      # The newest .apk in here is what "Update Phone" in the panel installs
+      - ./APKUpdate:/app/APKUpdate:ro
+
+  # Optional: EarnTime's own Cloudflare Tunnel, for a public HTTPS address without opening ports.
+  # Enable with COMPOSE_PROFILES=tunnel and TUNNEL_TOKEN in .env, and point the tunnel's
+  # public hostname at http://earntime:8080 in the Cloudflare dashboard.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - earntime

@@ -1,0 +1,10 @@
+{
+  "name": "EarnTime",
+  "short_name": "EarnTime",
+  "start_url": "/panel/",
+  "scope": "/panel/",
+  "display": "standalone",
+  "background_color": "#f3f4f7",
+  "theme_color": "#2f6fde",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

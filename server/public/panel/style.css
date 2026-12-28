@@ -1,0 +1,84 @@
+:root {
+  --bg: #f3f4f7; --card: #fff; --ink: #1d2230; --muted: #687083; --line: #e3e6ec;
+  --primary: #2f6fde; --danger: #d4513b; --ok: #2e9d5b; --warn: #b7791f;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #12151c; --card: #1c212b; --ink: #e8eaf0; --muted: #9aa2b4; --line: #2c3240; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-size: 16px; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px 12px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+.bar h1 { margin: 0; font-size: 20px; }
+.bar-actions { display: flex; gap: 6px; }
+main { max-width: 640px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+h2 { margin: 0; font-size: 20px; }
+h3 { margin: 20px 0 8px; font-size: 16px; }
+
+button { font: inherit; font-weight: 600; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  min-height: 44px; padding: 8px 14px; cursor: pointer; }
+button:active { transform: scale(0.97); }
+button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.ghost { background: transparent; }
+input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
+
+.login { display: grid; gap: 12px; max-width: 360px; margin: 40px auto; width: 100%; }
+.error { color: var(--danger); margin: 0; min-height: 1em; }
+.empty { text-align: center; }
+
+.dev-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.status { font-size: 13px; color: var(--muted); }
+.status.on { color: var(--ok); }
+.pill { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.pill.locked { background: #fde7e3; color: var(--danger); }
+.pill.out { background: #fff1d6; color: var(--warn); }
+.warn { margin: 8px 0 0; font-size: 14px; color: var(--warn); }
+.remaining { display: flex; flex-direction: column; align-items: center; margin: 14px 0 8px; }
+.remaining .label { color: var(--muted); font-size: 14px; }
+.remaining .value { font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.remaining.out .value { color: var(--danger); }
+.meter { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.meter div { height: 100%; background: var(--primary); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0 4px; font-size: 12px; color: var(--muted); text-align: center; }
+.stats b { display: block; color: var(--ink); font-size: 15px; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; margin-top: 10px; }
+
+.details { border-top: 1px solid var(--line); margin-top: 16px; }
+.settings { display: grid; gap: 10px; }
+.settings label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+.hint { font-size: 13px; color: var(--muted); margin: 4px 0; }
+.apps { display: grid; gap: 6px; max-height: 360px; overflow: auto; }
+.settings label.app { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink);
+  padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); }
+.settings label.app.allowed { border-color: var(--ok); }
+.settings label.app.blocked { border-color: var(--danger); }
+.settings label.app.blocked span { text-decoration: line-through; color: var(--muted); }
+.settings label.app select { font: inherit; font-size: 14px; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.days { width: 100%; border-collapse: collapse; font-size: 14px; }
+.days th, .days td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.events { list-style: none; padding: 0; margin: 0; font-size: 14px; max-height: 260px; overflow: auto; }
+.events li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.events .when { color: var(--muted); font-size: 12px; margin-right: 6px; }
+
+dialog.pair { border: none; border-radius: 16px; padding: 20px; text-align: center; background: var(--card); color: var(--ink); max-width: 340px; }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+.pair .server { font-family: ui-monospace, monospace; word-break: break-all; }
+.pair .code { font-size: 44px; font-weight: 800; letter-spacing: 4px; margin: 8px 0; }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 9; }
+.settings label.toggle { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); font-size: 14px; }
+.settings label.toggle input { width: auto; margin-top: 3px; }
+.settings label.app > span:first-child { flex: 1; }
+.home-apps { display: grid; gap: 6px; }
+.home-app { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--primary); border-radius: 10px; }
+.home-app span { flex: 1; font-weight: 600; }
+.home-app button { min-height: 36px; padding: 4px 10px; }
+.settings select[data-home-add] { font: inherit; padding: 10px; border-radius: 10px; border: 1px dashed var(--line); background: var(--bg); color: var(--ink); }
+.rounds { display: grid; gap: 6px; max-width: 520px; }
+.rounds > div { display: grid; grid-template-columns: 1fr 72px 72px; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.rounds > .head { border-color: transparent; padding-block: 0; font-size: 13px; color: var(--muted); }
+.rounds .head span + span { text-align: center; }
+.settings .rounds input { width: 100%; text-align: center; }

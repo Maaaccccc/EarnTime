@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shadow Match</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #f4d9ea; }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  // Only pictures with a clear outline
+  const PICTURES = ['fly', 'guitar', 'fish', 'umbrella', 'key', 'banana', 'shoe', 'spoon', 'icecream', 'van', 'shirt', 'sock', 'cup', 'apple', 'lock', 'shades'];
+  const PAIRS = [3, 4, 4]; // easy, medium, hard
+  const { shuffle, art } = EarnTime;
+
+  EarnTime.play({
+    round({ stage, level, ask }) {
+      ask('Whose shadow is it?');
+      const cards = shuffle(PICTURES).slice(0, PAIRS[level]).map((id) => ({ id, html: art(id), label: ART[id].label }));
+      return EarnTime.link(stage, cards, shuffle(cards).map((c) => ({ ...c, cls: 'shadow' })));
+    },
+  });
+</script>
+</body>
+</html>

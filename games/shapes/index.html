@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shape Matching</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #ffdcc2; }
+    .board { flex: 1; min-height: 0; display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+    .rows, .cards { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 12px; min-height: 0; }
+    .cards { align-items: center; }
+    .cards .pic { aspect-ratio: 1; max-height: 100%; }
+    .row { flex-direction: row; gap: 8px; overflow: visible; }
+    .twin, .slot { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-transform: capitalize; }
+    .twin svg { height: 62%; max-width: 86%; }
+    .slot { height: 78%; border: 4px dashed #857c6c; border-radius: 18px; }
+    .slot svg { height: 80%; max-width: 86%; }
+    .right .slot { border: 4px solid var(--right); }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  const LEVELS = [['circle', 'square', 'triangle'], null, null]; // the first level is always the 3 basic shapes
+  const COUNT = [3, 3, 4];
+  const { shuffle, el, shape, COLORS, SHAPES } = EarnTime;
+
+  EarnTime.play({
+    round({ stage, level, ask }) {
+      ask('Find the same shape');
+      const kinds = shuffle(LEVELS[level] || Object.keys(SHAPES)).slice(0, COUNT[level]);
+      // On the hardest level every shape has the same color, so only the shape helps
+      const names = shuffle(Object.keys(COLORS));
+      const colorOf = (i) => names[level === 2 ? 0 : i];
+      const game = EarnTime.mover({
+        total: kinds.length,
+        fits: (item, slot) => item.dataset.kind === slot.dataset.kind,
+        place(item, slot) {
+          slot.full = true;
+          slot.classList.add('right');
+          slot.querySelector('.slot').innerHTML = item.innerHTML;
+          item.style.visibility = 'hidden';
+          EarnTime.say(item.dataset.kind);
+        },
+      });
+      const board = el('<div class="board"><div class="rows"></div><div class="cards"></div></div>');
+      kinds.forEach((k, i) => {
+        const row = el(`<button type="button" class="pic row" data-kind="${k}"><span class="twin">${shape(k, colorOf(i))}<b>${k}</b></span><span class="slot"></span></button>`);
+        board.firstElementChild.append(row);
+        game.target(row);
+      });
+      shuffle(kinds).forEach((k) => {
+        const card = el(`<button type="button" class="pic" data-kind="${k}">${shape(k, colorOf(kinds.indexOf(k)))}</button>`);
+        board.lastElementChild.append(card);
+        game.item(card);
+      });
+      stage.append(board);
+      return game.done;
+    },
+  });
+</script>
+</body>
+</html>

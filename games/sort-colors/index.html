@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sort the Colors</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #d9dcf5; }
+    .boxes { flex: 1 1 0; min-height: 0; display: flex; gap: 10px; }
+    .box { flex: 1 1 0; min-width: 0; padding: 0; border: 4px solid var(--c); border-radius: 24px; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+    .box b { padding: 9px 0; background: var(--c); text-transform: capitalize; }
+    .in { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 8px; padding: 6px; }
+    .in i { width: 42px; }
+    .tray { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; justify-items: center; background: #fff8ea; border: 4px solid var(--line); border-radius: 28px; padding: 10px; }
+    .tray .plain { width: 100%; max-width: 96px; }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  const LEVELS = [{ colors: 2, items: 4 }, { colors: 3, items: 6 }, { colors: 3, items: 8 }]; // easy, medium, hard
+  const { shuffle, pick, el, shape, COLORS, SHAPES } = EarnTime;
+
+  EarnTime.play({
+    round({ stage, level, ask }) {
+      const { colors: n, items } = LEVELS[level];
+      const colors = shuffle(Object.keys(COLORS)).slice(0, n);
+      ask('Sort the colors', 'Put each shape in its color');
+      const game = EarnTime.mover({
+        total: items,
+        fits: (item, box) => item.dataset.color === box.dataset.color,
+        place(item, box) {
+          box.querySelector('.in').append(el(`<i>${item.innerHTML}</i>`));
+          item.style.visibility = 'hidden';
+          EarnTime.say(item.dataset.color);
+        },
+      });
+      const boxes = el('<div class="boxes"></div>'), tray = el('<div class="tray"></div>');
+      for (const c of colors) {
+        const box = el(`<button type="button" class="box" data-color="${c}" style="--c:${COLORS[c]}"><b style="color:${c === 'yellow' ? '#1f2430' : '#fff'}">${c}</b><span class="in"></span></button>`);
+        boxes.append(box);
+        game.target(box);
+      }
+      const list = shuffle(Array.from({ length: items }, (_, i) => colors[i % n]));
+      for (const c of list) {
+        const item = el(`<button type="button" class="plain" data-color="${c}">${shape(pick(Object.keys(SHAPES)), c)}</button>`);
+        tray.append(item);
+        game.item(item);
+      }
+      stage.append(boxes, tray);
+      return game.done;
+    },
+  });
+</script>
+</body>
+</html>

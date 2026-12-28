@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6fde">
+  <title>EarnTime</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css?v=202612261752">
+</head>
+<body>
+  <header class="bar">
+    <h1>⏳ EarnTime</h1>
+    <div class="bar-actions" hidden id="barActions">
+      <button class="ghost" id="addBtn">＋ Add phone</button>
+      <button class="ghost" id="logoutBtn">Log out</button>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <template id="loginTpl">
+    <form class="card login" id="loginForm">
+      <h2>Log in</h2>
+      <input type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+      <button class="primary">Log in</button>
+      <p class="error" id="loginError"></p>
+    </form>
+  </template>
+
+  <script src="app.js?v=202612261752" type="module"></script>
+</body>
+</html>

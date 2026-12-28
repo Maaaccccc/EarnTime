@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Match the Picture</title>
+  <link rel="stylesheet" href="/games/_shared/style.css">
+  <style>
+    body { background: #d3ebc2; }
+  </style>
+</head>
+<body>
+<div id="game"></div>
+<script src="/games/_shared/art.js"></script>
+<script src="/games/_shared/earntime.js"></script>
+<script>
+  // Both sides show the same pictures, in a different order
+  const PICTURES = ['orange2', 'melon2', 'kiwi2', 'apple', 'banana', 'mango', 'fish', 'fly', 'cup', 'shoe', 'umbrella', 'guitar', 'key', 'icecream', 'van', 'bread'];
+  const PAIRS = [3, 4, 4]; // easy, medium, hard
+  const { shuffle, art } = EarnTime;
+
+  EarnTime.play({
+    round({ stage, level, ask }) {
+      ask('Find the same one');
+      const cards = shuffle(PICTURES).slice(0, PAIRS[level]).map((id) => ({ id, html: art(id), label: ART[id].label }));
+      return EarnTime.link(stage, cards, shuffle(cards));
+    },
+  });
+</script>
+</body>
+</html>
