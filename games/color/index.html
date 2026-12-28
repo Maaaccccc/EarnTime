@@ -59,7 +59,7 @@
             if (!color) return EarnTime.say('Tap a color first');
             p.style.fill = COLORS[color];
             p.dataset.done = '1';
-            // Any color is right; she can keep changing until she taps done
+            // Any color is right; the kid can keep changing until tapping done
             if (all.every((x) => x.dataset.done) && done.disabled) { done.disabled = false; done.classList.add('hint'); EarnTime.sounds.right(); }
           };
         });

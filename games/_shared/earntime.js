@@ -90,7 +90,7 @@
 
   // ---------- drawing lines between two columns ----------
   // left/right: [{ id, html, label, cls }]. Cards with the same id belong together.
-  // She can draw a line from either side, or tap one card and then the other.
+  // The kid can draw a line from either side, or tap one card and then the other.
   function link(stage, left, right) {
     return new Promise((resolve) => {
       const board = el('<div class="link"><div class="col"></div><div class="col"></div><svg class="wires" aria-hidden="true"></svg></div>');
@@ -225,7 +225,7 @@
         node.onpointerup = (e) => {
           if (!from) return;
           if (!moved) { back(); return choose(chosen === node ? null : node); }
-          // Use the closest target near the finger, so she doesn't have to be exact
+          // Use the closest target near the finger, so the kid doesn't have to be exact
           const mid = (t) => { const r = t.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); };
           const hit = targets.filter((t) => !t.full && inside(t, e, 24)).sort((a, b) => mid(a) - mid(b))[0];
           back();
@@ -333,7 +333,7 @@
     while (!result) {
       try { result = playId ? await api('/api/games/complete', { playId, gameId, score, total }) : { practice: true }; } catch (e) {
         if (e.status) { result = { error: e.message }; break; }
-        // Offline: keep her finished game and let her try again
+        // Offline: keep the finished game and let the kid try again
         box.replaceChildren(el('<div class="result" style="color:var(--ink)"><h1>You finished!</h1><p>No internet yet. Tap to get your time.</p><button class="big-btn">Get my time</button></div>'));
         await new Promise((r) => { box.querySelector('button').onclick = r; });
       }

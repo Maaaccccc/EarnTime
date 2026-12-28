@@ -181,7 +181,7 @@ async function renderDetails(id) {
   const st = d.settings;
   const allowed = new Set(st.allowedApps);
   const blocked = new Set(st.blockedApps);
-  const homeList = [...st.homeApps]; // order = order of the buttons on her home screen
+  const homeList = [...st.homeApps]; // order = order of the buttons on the simple home screen
   const labelOf = (pkg) => d.apps.find((a) => a.pkg === pkg)?.label || pkg;
   const apps = [...d.apps].sort((a, b) => a.label.localeCompare(b.label));
   const modeOf = (pkg) => (blocked.has(pkg) ? 'blocked' : allowed.has(pkg) ? 'allowed' : 'normal');
@@ -195,15 +195,15 @@ async function renderDetails(id) {
         <label>Minutes earned per game <input name="minutesPerGame" type="number" min="0" max="1440" value="${st.minutesPerGame}"></label>
         <label>Max earned from games per day (0 = no limit) <input name="maxEarnedPerDay" type="number" min="0" max="1440" value="${st.maxEarnedPerDay}"></label>
         <h3>Games</h3>
-        <p class="hint"><b>Rounds</b>: how many she plays to earn <b data-reward>${st.minutesPerGame}</b> minutes, 1 to 20.
-          <b>Times a day</b>: how often she can finish that game each day, 0 = no limit. It resets the next day.</p>
+        <p class="hint"><b>Rounds</b>: how many your kid plays to earn <b data-reward>${st.minutesPerGame}</b> minutes, 1 to 20.
+          <b>Times a day</b>: how often your kid can finish that game each day, 0 = no limit. It resets the next day.</p>
         <div class="rounds"><div class="head"><span>Game</span><span>Rounds</span><span>Times a day</span></div>${games.map((g) => `
           <div><span>${esc(g.title)}</span>
             <input aria-label="${esc(g.title)}: rounds" type="number" name="rounds" data-game="${esc(g.id)}" min="1" max="20" step="1" required inputmode="numeric" value="${st.gameRounds?.[g.id] || g.rounds}">
             <input aria-label="${esc(g.title)}: times a day" type="number" name="plays" data-game="${esc(g.id)}" min="0" max="50" step="1" required inputmode="numeric" value="${st.gamePlays?.[g.id] || 0}"></div>`).join('')}</div>
         <label class="toggle"><input type="checkbox" name="newSheetOnWrong" ${st.newSheetOnWrong ? 'checked' : ''}>
-          <span><b>New sheet after a wrong answer</b>: the round doesn't count, and she gets a new one to answer.
-          Off: she can try again on the same sheet. Memory Match, Letters and Numbers, and Color the Picture have no wrong answers.</span></label>
+          <span><b>New sheet after a wrong answer</b>: the round doesn't count, and your kid gets a new one to answer.
+          Off: your kid can try again on the same sheet. Memory Match, Letters and Numbers, and Color the Picture have no wrong answers.</span></label>
         <h3>Home screen</h3>
         <label class="toggle"><input type="checkbox" name="simpleHome" ${st.simpleHome ? 'checked' : ''}>
           <span><b>Simple home screen</b>: replaces the phone's home screen with EarnTime's. It shows only
@@ -212,7 +212,7 @@ async function renderDetails(id) {
         <div class="home-apps" data-home-list></div>
         <select data-home-add><option value="">＋ Add an app to the home screen…</option></select>
         <h3>Apps</h3>
-        <p class="hint"><b>Normal</b>: uses her time, paused when time runs out.
+        <p class="hint"><b>Normal</b>: uses your kid's time, paused when time runs out.
           <b>Always allowed</b>: never paused, doesn't use time.
           <b>Blocked</b>: hidden from the phone completely.
           Phone, the home screen, Settings and EarnTime are always available.</p>

@@ -41,7 +41,7 @@ class GamesActivity : Activity() {
             clearCache(true)
             addJavascriptInterface(Bridge(), "EarnTimeAndroid")
             webViewClient = object : WebViewClient() {
-                // Keep her inside the games: ignore links to other sites
+                // Keep the kid inside the games: ignore links to other sites
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
                     request.url.host != server.host
             }

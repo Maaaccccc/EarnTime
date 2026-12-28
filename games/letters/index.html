@@ -68,7 +68,7 @@
   const WORDS = { A: 'apple', B: 'banana', C: 'cup', D: 'door', E: 'eggs', F: 'fish', G: 'guitar', H: 'heart', I: 'icecream', J: 'juice', K: 'key', L: 'lock', M: 'mango',
     N: 'nest', O: 'orange', P: 'pencil', Q: 'queen', R: 'rainbow', S: 'sock', T: 'tbrush', U: 'umbrella', V: 'van', W: 'melon', X: 'box', Y: 'yoyo', Z: 'zigzag' };
   const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
-  const NEAR = 17;  // how close her finger must be to the path (the box is 100 wide)
+  const NEAR = 17;  // how close the finger must be to the path (the box is 100 wide)
   const { shuffle, pick, el, art, shape, COLORS } = EarnTime;
 
   // Go through all 36 before repeating any, also across days
@@ -118,7 +118,7 @@
         }
         function follow(e) {
           const m = board.getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
-          // Look only a little ahead, so she follows the path instead of jumping over it
+          // Look only a little ahead, so the kid follows the path instead of jumping over it
           let best = k;
           for (let j = k; j <= Math.min(k + 7, pts.length - 1); j++) if (Math.hypot(pts[j].x - p.x, pts[j].y - p.y) < NEAR) best = j;
           if (best === k) return;

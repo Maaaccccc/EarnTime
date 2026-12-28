@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    // ---------- status screen (what she sees) ----------
+    // ---------- status screen (what the kid sees) ----------
     private fun showStatus() {
         val title = text("EarnTime", 22f, bold = true, color = MUTED)
         val label = text("", 26f)
