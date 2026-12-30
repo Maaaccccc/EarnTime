@@ -30,6 +30,9 @@ The panel is a web page you open on your phone or computer.
 | You can | What happens |
 |---|---|
 | **Give or remove time** | The phone updates right away |
+| **Opening time** | The phone stays locked every day until the time you pick, for example 3:00 PM. A black screen says when it opens |
+| **Bluetooth** | Keep it off so wireless earphones and speakers can't be used |
+| **Maximum volume** | Set how loud videos, music and games can get |
 | **Lock now** | The screen turns off and apps pause until you unlock |
 | **Set the rules** | Free time per day, minutes per game, and the most that can be earned |
 | **Set each game** | How many rounds it takes, and how many times a day it can be played |

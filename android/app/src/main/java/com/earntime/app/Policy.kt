@@ -1,6 +1,8 @@
 package com.earntime.app
 
 import android.Manifest
+import android.app.ActivityManager
+import android.app.ActivityOptions
 import android.app.AppOpsManager
 import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
@@ -9,8 +11,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
+import android.os.UserManager
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.util.Log
@@ -125,6 +130,72 @@ class Policy(private val context: Context) {
         return changed
     }
 
+    /** Whether the black waiting screen is in charge; null = unknown (fresh start). */
+    private var waitScreen: Boolean? = null
+
+    /**
+     * Lock the whole phone to WaitActivity: no home button, no other apps, no notifications.
+     * Only the packages that handle calls may come on top of it. Turning it off closes the screen.
+     */
+    fun applyWaitScreen(enabled: Boolean) {
+        if (!isDeviceOwner) return
+        if (!enabled) {
+            if (waitScreen != false) dpm.setLockTaskPackages(admin, emptyArray())
+            waitScreen = false
+            return
+        }
+        val inCharge = context.getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_LOCKED
+        if (waitScreen != true || !inCharge) {
+            // The power menu stays, so the phone can be turned off
+            dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS)
+            // After a restart Android forgets the list but ignores setting the same one again, so clear it first
+            if (!inCharge) dpm.setLockTaskPackages(admin, emptyArray())
+            dpm.setLockTaskPackages(admin, (callPackages() + context.packageName).toTypedArray())
+            waitScreen = true
+        }
+        // The call app may have been left open after a call; come back once no call is going on
+        val awayTooLong = WaitActivity.hiddenSince.let { it != 0L && SystemClock.elapsedRealtime() - it > AWAY_LIMIT_MS } &&
+            context.getSystemService(AudioManager::class.java).mode == AudioManager.MODE_NORMAL
+        if (!inCharge || awayTooLong) {
+            context.startActivity(
+                Intent(context, WaitActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle())
+        }
+    }
+
+    /** The waiting screen hides call notifications, so bring up the full call screen instead. */
+    fun showIncomingCall() {
+        runCatching { context.getSystemService(TelecomManager::class.java)?.showInCallScreen(false) }
+            .onFailure { Log.w(TAG, "showInCallScreen failed", it) }
+    }
+
+    /** System apps that show the call screen and the emergency dialer. */
+    private fun callPackages(): Set<String> {
+        val inCall = pm.queryIntentServices(Intent("android.telecom.InCallService"), PackageManager.MATCH_SYSTEM_ONLY)
+            .map { it.serviceInfo.packageName }
+        val dialer = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+        return (inCall + listOfNotNull(dialer) + listOf("com.android.phone", "com.android.server.telecom")).toSet()
+    }
+
+    /** Whether Bluetooth may be used; null = unknown (fresh start). */
+    private var bluetooth: Boolean? = null
+
+    /** Not allowed: Android turns Bluetooth off and nobody can turn it on from the phone. */
+    fun applyBluetooth(allowed: Boolean) {
+        if (!isDeviceOwner || bluetooth == allowed) return
+        if (allowed) dpm.clearUserRestriction(admin, UserManager.DISALLOW_BLUETOOTH)
+        else dpm.addUserRestriction(admin, UserManager.DISALLOW_BLUETOOTH)
+        bluetooth = allowed
+    }
+
+    /** Android has no volume limit, so turn the media volume back down when it is above the maximum. */
+    fun applyMaxVolume(percent: Int) {
+        if (percent >= 100) return
+        val audio = context.getSystemService(AudioManager::class.java)
+        val max = (audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * percent / 100).coerceAtLeast(1)
+        if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) > max) audio.setStreamVolume(AudioManager.STREAM_MUSIC, max, 0)
+    }
+
     /** Unsuspend and unhide anything we may have touched, and restore the normal home screen. */
     fun unblockAll() {
         if (!isDeviceOwner) return
@@ -132,6 +203,8 @@ class Policy(private val context: Context) {
         suspended = emptySet()
         applyHidden(emptySet())
         applyHome(false)
+        applyWaitScreen(false)
+        applyBluetooth(true)
     }
 
     private fun setSuspended(pkgs: Set<String>, value: Boolean): Set<String> = try {
@@ -152,6 +225,9 @@ class Policy(private val context: Context) {
             dpm.setPermissionGrantState(admin, context.packageName, Manifest.permission.POST_NOTIFICATIONS,
                 DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
         }
+        // To notice incoming calls while the waiting screen is up
+        dpm.setPermissionGrantState(admin, context.packageName, Manifest.permission.READ_PHONE_STATE,
+            DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
     }
 
     /** Give up all control so the app can be uninstalled. */
@@ -164,5 +240,6 @@ class Policy(private val context: Context) {
 
     companion object {
         private const val TAG = "EarnTime"
+        private const val AWAY_LIMIT_MS = 60_000L
     }
 }

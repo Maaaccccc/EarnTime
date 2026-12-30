@@ -5,13 +5,16 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.telephony.TelephonyManager
 import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -21,6 +24,8 @@ import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.ceil
@@ -41,6 +46,36 @@ class EnforcerService : Service() {
     private var wasBlocked: Boolean? = null
     private var wasLocked = false
     private var lastSentUsed = -1.0
+    private var lastSentWaiting = false
+
+    /** While it rings: keep asking until the call screen is on top (the phone app needs a moment to get ready). */
+    private val showCall = object : Runnable {
+        override fun run() {
+            if (prefs.lastState?.waiting() != true) return
+            if (WaitActivity.hiddenSince == 0L) policy.showIncomingCall()
+            worker.postDelayed(this, CALL_RETRY_MS)
+        }
+    }
+
+    /** Check right away when the screen turns on or the clock changes, and show calls on top of the waiting screen. */
+    private val wakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == TelephonyManager.ACTION_PHONE_STATE_CHANGED) {
+                worker.removeCallbacks(showCall)
+                if (intent.getStringExtra(TelephonyManager.EXTRA_STATE) == TelephonyManager.EXTRA_STATE_RINGING) worker.postDelayed(showCall, CALL_RETRY_MS)
+            } else worker.post { tick() }
+        }
+    }
+
+    /** Volume buttons were used, or the sound moved to other speakers or earphones, which have their own volume. */
+    private val volumeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = limitVolume()
+    }
+
+    private fun limitVolume() {
+        runCatching { prefs.lastState?.let { policy.applyMaxVolume(it.maxVolume) } }
+            .onFailure { Log.w(TAG, "limitVolume failed", it) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -50,6 +85,14 @@ class EnforcerService : Service() {
         startForegroundCompat(statusNotification("Starting…"))
         thread.start()
         worker = Handler(thread.looper)
+        registerReceiver(wakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
+        })
+        registerReceiver(volumeReceiver, IntentFilter("android.media.VOLUME_CHANGED_ACTION").apply {
+            addAction("android.media.STREAM_DEVICES_CHANGED_ACTION")
+        }, null, worker)
         worker.post { policy.grantOwnPermissions(); connect(); tick() }
     }
 
@@ -59,6 +102,8 @@ class EnforcerService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(wakeReceiver)
+        unregisterReceiver(volumeReceiver)
         worker.removeCallbacksAndMessages(null)
         socket?.close(1000, null)
         thread.quitSafely()
@@ -84,7 +129,8 @@ class EnforcerService : Service() {
             val limit = state?.limitFor(today) ?: Double.MAX_VALUE
             val remaining = (limit - used).coerceAtLeast(0.0)
             val locked = state?.locked == true
-            val blocked = locked || (state != null && remaining <= 0.0)
+            val waiting = state?.waiting() == true
+            val blocked = waiting || locked || (state != null && remaining <= 0.0)
 
             prefs.usedMinutes = used
             prefs.remainingMinutes = remaining
@@ -93,24 +139,36 @@ class EnforcerService : Service() {
             policy.applyHidden(state?.blockedApps ?: emptySet())
             if (state != null && policy.applyHome(state.simpleHome)) goHome()
             policy.applyBlock(blocked, allowed)
+            policy.applyWaitScreen(waiting)
+            policy.applyBluetooth(state?.bluetooth != false)
+            limitVolume()
             if (locked && !wasLocked) policy.lockScreen()
-            if (blocked && wasBlocked == false) showMainScreen()
+            if (blocked && !waiting && wasBlocked == false) showMainScreen()
             wasBlocked = blocked
             wasLocked = locked
 
             warnIfLow(today, remaining, blocked)
-            sendUsage(today, used)
+            sendUsage(today, used, waiting)
             sendApps()
             if (socket != null && prefs.pendingUpdateStatus != null) reportFinishedUpdate()
-            notify(NOTIF_STATUS, statusNotification(statusText(state, remaining, locked)))
+            notify(NOTIF_STATUS, statusNotification(statusText(state, remaining, locked, waiting)))
         } catch (e: Exception) {
             Log.e(TAG, "tick failed", e)
         }
-        worker.postDelayed(tickRunnable, TICK_MS)
+        worker.postDelayed(tickRunnable, nextTickMs())
     }
 
-    private fun statusText(state: ServerState?, remaining: Double, locked: Boolean) = when {
+    /** Every 20 seconds, but right on time when the phone opens or a new day starts. */
+    private fun nextTickMs(): Long {
+        val now = LocalTime.now()
+        val untilMidnight = ChronoUnit.MILLIS.between(now, LocalTime.MAX) + 1
+        val untilOpen = prefs.lastState?.openAt?.let { ChronoUnit.MILLIS.between(now, it) + 1 }?.takeIf { it > 0 }
+        return listOfNotNull(TICK_MS, untilMidnight, untilOpen).min()
+    }
+
+    private fun statusText(state: ServerState?, remaining: Double, locked: Boolean, waiting: Boolean) = when {
         state == null -> "Connecting to server…"
+        waiting -> "Phone is locked until ${state.openAtText()}"
         locked -> "Phone is locked"
         remaining <= 0 -> "Time's up! Play a game to earn more."
         else -> "${formatMinutes(remaining)} left today"
@@ -183,6 +241,8 @@ class EnforcerService : Service() {
                 }
             }
 
+            // onClosed only comes after we close our side too
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = disconnected(code)
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = disconnected(null)
         })
@@ -214,11 +274,12 @@ class EnforcerService : Service() {
         if (ws.send(JSONObject().put("type", "apps").put("apps", apps).toString())) sentAppsKey = key
     }
 
-    private fun sendUsage(today: LocalDate, used: Double) {
+    private fun sendUsage(today: LocalDate, used: Double, waiting: Boolean) {
         val ws = socket ?: return
-        if (used == lastSentUsed) return
-        if (ws.send(JSONObject().put("type", "usage").put("date", today.toString()).put("usedMinutes", used).toString())) {
+        if (used == lastSentUsed && waiting == lastSentWaiting) return
+        if (ws.send(JSONObject().put("type", "usage").put("date", today.toString()).put("usedMinutes", used).put("waiting", waiting).toString())) {
             lastSentUsed = used
+            lastSentWaiting = waiting
         }
     }
 
@@ -292,6 +353,7 @@ class EnforcerService : Service() {
 
     companion object {
         private const val TAG = "EarnTime"
+        private const val CALL_RETRY_MS = 1_000L
         private const val TICK_MS = 20_000L
         private const val RECONNECT_MIN_MS = 2_000L
         private const val RECONNECT_MAX_MS = 60_000L

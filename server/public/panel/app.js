@@ -12,6 +12,12 @@ const fmt = (m) => {
   const h = Math.floor(m / 60), r = m % 60;
   return (neg ? '−' : '') + (h ? `${h}h ${String(r).padStart(2, '0')}m` : `${r}m`);
 };
+/** '15:00' -> '3:00 PM' */
+const clock = (hhmm) => {
+  const [hour, min] = hhmm.split(':');
+  return `${hour % 12 || 12}:${min} ${hour < 12 ? 'AM' : 'PM'}`;
+};
+const volumeText = (percent) => (Number(percent) === 100 ? 'no limit' : `${percent}%`);
 const ago = (ts) => {
   if (!ts) return 'never';
   const s = Math.round((Date.now() - ts) / 1000);
@@ -108,7 +114,7 @@ function summary(d) {
           <h2>${esc(d.name)}</h2>
           <span class="status ${d.online ? 'on' : ''}">${d.online ? '● Online' : `○ Offline · ${ago(d.lastSeen)}`}</span>
         </div>
-        ${s.locked ? '<span class="pill locked">🔒 Locked</span>' : out ? '<span class="pill out">Time\'s up</span>' : ''}
+        ${s.locked ? '<span class="pill locked">🔒 Locked</span>' : d.waiting ? `<span class="pill locked">🔒 Until ${clock(s.openAt)}</span>` : out ? '<span class="pill out">Time\'s up</span>' : ''}
       </div>
       ${warn.map((w) => `<p class="warn">⚠️ ${esc(w)}</p>`).join('')}
       <div class="remaining ${out ? 'out' : ''}">
@@ -128,6 +134,7 @@ function summary(d) {
         <button data-grant="60">+1h</button>
         <button data-grant="-15" class="ghost">−15m</button>
       </div>
+      ${d.waiting ? `<div class="actions"><button data-open class="primary">🔓 Open now (today only)</button></div>` : ''}
       <div class="actions">
         <button data-lock="${s.locked ? 0 : 1}" class="${s.locked ? 'primary' : 'danger'}">${s.locked ? '🔓 Unlock' : '🔒 Lock now'}</button>
         <button data-simple class="${d.settings.simpleHome ? 'primary' : ''}" aria-pressed="${d.settings.simpleHome}">
@@ -148,6 +155,9 @@ function summary(d) {
     const locked = e.target.dataset.lock === '1';
     act(() => api(`/admin/devices/${d.id}/lock`, { method: 'POST', body: { locked } }), locked ? 'Phone locked' : 'Phone unlocked');
   };
+  el.querySelector('[data-open]')?.addEventListener('click', () => {
+    act(() => api(`/admin/devices/${d.id}/open`, { method: 'POST' }), 'Phone opened for today');
+  });
   el.querySelector('[data-simple]').onclick = async () => {
     const on = !d.settings.simpleHome;
     await act(() => api(`/admin/devices/${d.id}/settings`, { method: 'PUT', body: { simpleHome: on } }),
@@ -194,6 +204,20 @@ async function renderDetails(id) {
         <label>Free time every day (minutes) <input name="dailyMinutes" type="number" min="0" max="1440" value="${st.dailyMinutes}"></label>
         <label>Minutes earned per game <input name="minutesPerGame" type="number" min="0" max="1440" value="${st.minutesPerGame}"></label>
         <label>Max earned from games per day (0 = no limit) <input name="maxEarnedPerDay" type="number" min="0" max="1440" value="${st.maxEarnedPerDay}"></label>
+        <h3>Opening time</h3>
+        <label class="toggle"><input type="checkbox" name="openOn" ${st.openAt ? 'checked' : ''}>
+          <span><b>Lock the phone until a set time</b>: every day from midnight, the phone shows a black screen that says when it opens.
+          No apps and no EarnTime games. Your kid can still answer calls and call emergency numbers.
+          Needs phone app 0.4.6 or newer.</span></label>
+        <div data-open-at ${st.openAt ? '' : 'hidden'}><label>Opens every day at <input name="openAt" type="time" required value="${esc(st.openAt || '15:00')}"></label></div>
+        <h3>Sound and Bluetooth</h3>
+        <label class="toggle"><input type="checkbox" name="bluetooth" ${st.bluetooth ? 'checked' : ''}>
+          <span><b>Allow Bluetooth</b>: your kid can turn it on and off. Unticked: it stays off, so wireless earphones, speakers,
+          watches and hearing devices don't work. Earphones with a cable still do.</span></label>
+        <label><span>Maximum volume: <b data-volume>${volumeText(st.maxVolume)}</b></span>
+          <input name="maxVolume" type="range" min="10" max="100" step="10" value="${st.maxVolume}"></label>
+        <p class="hint">For videos, music and games, on the speaker and on earphones. Ringtone, alarms and calls stay as they are.
+          Both settings need phone app 0.4.7 or newer.</p>
         <h3>Games</h3>
         <p class="hint"><b>Rounds</b>: how many your kid plays to earn <b data-reward>${st.minutesPerGame}</b> minutes, 1 to 20.
           <b>Times a day</b>: how often your kid can finish that game each day, 0 = no limit. It resets the next day.</p>
@@ -276,6 +300,10 @@ async function renderDetails(id) {
   box.querySelectorAll('select[name=app]').forEach((sel) => {
     sel.onchange = () => { sel.closest('.app').className = `app ${sel.value}`; };
   });
+  const openOn = box.querySelector('[name=openOn]');
+  openOn.onchange = () => { box.querySelector('[data-open-at]').hidden = !openOn.checked; };
+  const volume = box.querySelector('[name=maxVolume]');
+  volume.oninput = () => { box.querySelector('[data-volume]').textContent = volumeText(volume.value); };
   const perGame = box.querySelector('[name=minutesPerGame]');
   perGame.oninput = () => { box.querySelector('[data-reward]').textContent = perGame.value || 0; };
   box.querySelector('form').onsubmit = async (e) => {
@@ -286,6 +314,9 @@ async function renderDetails(id) {
       dailyMinutes: Number(f.dailyMinutes.value),
       minutesPerGame: Number(f.minutesPerGame.value),
       maxEarnedPerDay: Number(f.maxEarnedPerDay.value),
+      openAt: f.openOn.checked ? f.openAt.value : '',
+      bluetooth: f.bluetooth.checked,
+      maxVolume: Number(f.maxVolume.value),
       newSheetOnWrong: f.newSheetOnWrong.checked,
       gameRounds: Object.fromEntries([...f.querySelectorAll('[name=rounds]')].map((x) => [x.dataset.game, Number(x.value)])),
       gamePlays: Object.fromEntries([...f.querySelectorAll('[name=plays]')].map((x) => [x.dataset.game, Number(x.value)])),
@@ -382,6 +413,7 @@ function eventLine(e, games) {
     }
     case 'lock': text = '🔒 Locked'; break;
     case 'unlock': text = '🔓 Unlocked'; break;
+    case 'open': text = '🔓 Opened early for the day'; break;
     case 'settings': text = 'Rules changed'; break;
     case 'paired': text = '📱 Phone paired'; break;
     case 'update': text = `⬆️ Update ${esc(e.detail)}`; break;

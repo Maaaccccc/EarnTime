@@ -50,7 +50,7 @@ to share the kid's name or photo either.
 | Time, rewards, limits, checking settings | `server/src/store.js` |
 | Web addresses (API) and live phone connection | `server/src/index.js` |
 | Phone app: counting time, pausing apps | `android/.../EnforcerService.kt`, `Policy.kt`, `Usage.kt` |
-| Phone app: screens | `android/.../MainActivity.kt`, `HomeActivity.kt`, `GamesActivity.kt` |
+| Phone app: screens | `android/.../MainActivity.kt`, `HomeActivity.kt`, `GamesActivity.kt`, `WaitActivity.kt` (black lock screen) |
 
 (`android/...` is `android/app/src/main/java/com/earntime/app/`.)
 
@@ -67,6 +67,10 @@ All of this is in the panel. Tap **More ▼** on the phone's card, change it, th
 - New sheet after a wrong answer
 - Simple home screen, and which apps are on it
 - Apps that are always allowed (never paused, time not counted) or always blocked (hidden)
+- Opening time: keep the phone fully locked from midnight until a set time every day (black screen, no apps or games),
+  with an "Open now" button to skip it for the day. Needs phone app 0.4.6
+- Bluetooth: allow it, or keep it off (wireless earphones stop working, ones with a cable don't). Needs phone app 0.4.7
+- Maximum volume for videos, music and games, 10% to 100%. Needs phone app 0.4.7
 - Give or remove time, lock or unlock now
 
 ## Making a new game
@@ -245,6 +249,8 @@ They hold the settings, the time and the paired phones.
 - The server decides all rewards. A game never adds time itself.
 - New database columns need an upgrade step for existing databases. See `done_date` in `openDb`.
 - Phone, home screen, Settings and EarnTime are never paused, so nobody gets locked out of calling.
+  The exception is the opening time (`openAt`, `WaitActivity.kt`, `applyWaitScreen` in `Policy.kt`): it locks everything,
+  but calls can still be answered and the black screen has an emergency call button. Keep both working.
 - Use `esc()` in the panel for any text that comes from outside.
 - Keep code simple, and use "your kid" in text for parents.
 

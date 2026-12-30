@@ -3,6 +3,9 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export const DEFAULT_SETTINGS = {
+  openAt: '',             // 'HH:MM' = the phone stays fully locked from midnight until this time, '' = off
+  bluetooth: true,        // false = Bluetooth stays off and can't be turned on from the phone
+  maxVolume: 100,         // highest media volume in percent, 10 to 100, 100 = no limit
   dailyMinutes: 300,      // free allowance every day
   minutesPerGame: 30,     // reward for each finished game
   gameRounds: {},         // rounds to finish per game to get the reward, { gameId: n }; missing = the game's default
@@ -68,6 +71,10 @@ export function openDb(file) {
   // Added later: the phone's date when the game was finished, for the daily play limit
   if (!db.prepare('PRAGMA table_info(plays)').all().some((c) => c.name === 'done_date')) {
     db.exec('ALTER TABLE plays ADD COLUMN done_date TEXT');
+  }
+  // Added later: 1 = "Open now" was tapped that day, so the phone doesn't wait for openAt
+  if (!db.prepare('PRAGMA table_info(days)').all().some((c) => c.name === 'opened')) {
+    db.exec('ALTER TABLE days ADD COLUMN opened INTEGER NOT NULL DEFAULT 0');
   }
   return db;
 }

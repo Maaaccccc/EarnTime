@@ -64,6 +64,11 @@ class GamesActivity : Activity() {
         else web.loadUrl("${prefs.serverUrl}/games/#token=${prefs.token}")
     }
 
+    override fun onResume() {
+        super.onResume()
+        WaitActivity.showIfWaiting(this)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)

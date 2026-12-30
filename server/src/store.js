@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { DEFAULT_SETTINGS } from './db.js';
 
 const PAIR_CODE_TTL_MS = 15 * 60 * 1000;
-const EVENT_TYPES = new Set(['grant', 'earn', 'lock', 'unlock', 'settings', 'paired', 'game_start', 'update']);
+const EVENT_TYPES = new Set(['grant', 'earn', 'lock', 'unlock', 'settings', 'paired', 'game_start', 'update', 'open']);
 
 export const newId = (bytes = 9) => randomBytes(bytes).toString('base64url');
 
@@ -30,6 +30,7 @@ export function createStore(db) {
     setUsed: db.prepare('UPDATE days SET used_min = ? WHERE device_id = ? AND date = ?'),
     addEarned: db.prepare('UPDATE days SET earned_min = earned_min + ? WHERE device_id = ? AND date = ?'),
     addGranted: db.prepare('UPDATE days SET granted_min = granted_min + ? WHERE device_id = ? AND date = ?'),
+    setOpened: db.prepare('UPDATE days SET opened = 1 WHERE device_id = ? AND date = ?'),
     addEvent: db.prepare('INSERT INTO events (device_id, ts, type, minutes, detail) VALUES (?, ?, ?, ?, ?)'),
     events: db.prepare('SELECT * FROM events WHERE device_id = ? ORDER BY ts DESC LIMIT ?'),
     insertCode: db.prepare('INSERT INTO pair_codes (code, name, expires_at) VALUES (?, ?, ?)'),
@@ -79,6 +80,10 @@ export function createStore(db) {
         limitMinutes: limit,
         remainingMinutes: Math.max(0, limit - d.used_min),
         locked: !!dev.manual_lock,
+        openAt: settings.openAt,
+        bluetooth: settings.bluetooth,
+        maxVolume: settings.maxVolume,
+        openedToday: !!d.opened, // belongs to `date`
         allowedApps: settings.allowedApps,
         blockedApps: settings.blockedApps,
         simpleHome: settings.simpleHome,
@@ -136,6 +141,14 @@ export function createStore(db) {
       event(dev.id, locked ? 'lock' : 'unlock');
     },
 
+    // Skip the opening time for today only
+    openNow(dev) {
+      const date = dateOf(dev);
+      day(dev.id, date);
+      q.setOpened.run(dev.id, date);
+      event(dev.id, 'open');
+    },
+
     updateSettings(dev, patch) {
       const next = { ...settingsOf(dev) };
       for (const key of ['dailyMinutes', 'minutesPerGame', 'maxEarnedPerDay']) {
@@ -144,6 +157,16 @@ export function createStore(db) {
           if (!Number.isFinite(n) || n < 0 || n > 24 * 60) throw new Error(`invalid ${key}`);
           next[key] = Math.round(n);
         }
+      }
+      if (patch.openAt !== undefined) {
+        if (patch.openAt !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(patch.openAt)) throw new Error('Choose a time for the phone to open');
+        next.openAt = patch.openAt;
+      }
+      if (patch.bluetooth !== undefined) next.bluetooth = !!patch.bluetooth;
+      if (patch.maxVolume !== undefined) {
+        const n = Number(patch.maxVolume);
+        if (!Number.isInteger(n) || n < 10 || n > 100) throw new Error('Maximum volume must be from 10 to 100');
+        next.maxVolume = n;
       }
       if (patch.gameRounds !== undefined) {
         const entries = Object.entries(patch.gameRounds || {}).map(([id, n]) => [id, Number(n)]);

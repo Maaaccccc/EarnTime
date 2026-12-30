@@ -43,6 +43,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (WaitActivity.showIfWaiting(this)) return
         if (prefs.paired) {
             EnforcerService.refresh(this)
             showStatus()

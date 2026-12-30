@@ -3,6 +3,9 @@ package com.earntime.app
 import android.content.Context
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Everything the app remembers between restarts. */
 class Prefs(context: Context) {
@@ -69,6 +72,10 @@ data class ServerState(
     val minutesPerGame: Int,
     val limitMinutes: Double,
     val locked: Boolean,
+    val openAt: LocalTime?,
+    val openedToday: Boolean,
+    val bluetooth: Boolean,
+    val maxVolume: Int,
     val allowedApps: Set<String>,
     val blockedApps: Set<String>,
     val simpleHome: Boolean,
@@ -77,6 +84,13 @@ data class ServerState(
 ) {
     /** Today's limit. On a new day without contact we fall back to the daily allowance. */
     fun limitFor(today: LocalDate) = if (date == today.toString()) limitMinutes else dailyMinutes
+
+    /** True from midnight until the opening time, unless the panel opened the phone early today. */
+    fun waiting() =
+        openAt != null && LocalTime.now() < openAt && !(openedToday && date == LocalDate.now().toString())
+
+    /** The opening time as shown to people, e.g. "3:00 PM". */
+    fun openAtText(): String = openAt?.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US)).orEmpty()
 
     companion object {
         private fun strings(o: JSONObject, key: String): Set<String> {
@@ -91,6 +105,10 @@ data class ServerState(
                 minutesPerGame = o.optInt("minutesPerGame", 0),
                 limitMinutes = o.optDouble("limitMinutes", 0.0),
                 locked = o.optBoolean("locked", false),
+                openAt = runCatching { LocalTime.parse(o.optString("openAt")) }.getOrNull(),
+                openedToday = o.optBoolean("openedToday", false),
+                bluetooth = o.optBoolean("bluetooth", true),
+                maxVolume = o.optInt("maxVolume", 100),
                 allowedApps = strings(o, "allowedApps"),
                 blockedApps = strings(o, "blockedApps"),
                 simpleHome = o.optBoolean("simpleHome", false),

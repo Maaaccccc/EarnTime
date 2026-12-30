@@ -17,8 +17,8 @@ android {
         applicationId = "com.earntime.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.4.5"
+        versionCode = 11
+        versionName = "0.4.7"
     }
 
     signingConfigs {

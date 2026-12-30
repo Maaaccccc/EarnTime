@@ -29,6 +29,7 @@ app.use(express.json({ limit: '256kb' }));
 // ---------- live connections to phones ----------
 const sockets = new Map();   // deviceId -> Set<WebSocket>
 const deviceInfo = new Map(); // deviceId -> last "hello" from the phone
+const waiting = new Map();    // deviceId -> true while the phone says it is locked until its opening time
 const updateStatus = new Map(); // deviceId -> { status, message, ts } of the last app update
 
 function send(ws, msg) {
@@ -70,6 +71,7 @@ function deviceSummary(dev) {
     name: dev.name,
     online: !!sockets.get(dev.id)?.size,
     lastSeen: dev.last_seen,
+    waiting: !!waiting.get(dev.id),
     info: deviceInfo.get(dev.id) || null,
     update: updateStatus.get(dev.id) || null,
     settings: store.settingsOf(dev),
@@ -119,6 +121,12 @@ admin.post('/devices/:id/grant', wrap((req, res) => {
 
 admin.post('/devices/:id/lock', wrap((req, res) => {
   store.setLock(req.device, !!req.body?.locked);
+  pushState(req.device.id);
+  res.json(deviceSummary(store.device(req.device.id)));
+}));
+
+admin.post('/devices/:id/open', wrap((req, res) => {
+  store.openNow(req.device);
   pushState(req.device.id);
   res.json(deviceSummary(store.device(req.device.id)));
 }));
@@ -249,6 +257,7 @@ wss.on('connection', (ws, req) => {
     if (!current) return ws.close(4001, 'removed');
     if (msg.type === 'usage') {
       const dateChanged = msg.date && msg.date !== current.cur_date;
+      waiting.set(id, !!msg.waiting);
       store.reportUsage(current, msg.date, Number(msg.usedMinutes));
       // A new day means a new allowance; tell the phone right away
       if (dateChanged) pushState(id);

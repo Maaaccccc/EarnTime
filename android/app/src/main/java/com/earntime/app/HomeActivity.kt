@@ -32,6 +32,7 @@ class HomeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (WaitActivity.showIfWaiting(this)) return
         shownApps = null
         refresher = object : Runnable {
             override fun run() {
