@@ -58,7 +58,7 @@ to a phone with **no accounts on it**, so the phone needs a factory reset.
    Shows one phone with the word `device`.
 
    ```bash
-   adb install earntime-0.4.5.apk
+   adb install earntime-0.4.7.apk
    ```
    Shows `Success`.
 
